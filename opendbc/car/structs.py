@@ -171,3 +171,4 @@ class CarControlSP:
 @auto_dataclass
 class CarStateSP:
   speedLimit: float = auto_field()
+  gearStep: int = auto_field()  # fork: current transmission gear (1-6 on hybrids), 0 = unknown
