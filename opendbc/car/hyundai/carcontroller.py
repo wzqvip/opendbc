@@ -65,6 +65,10 @@ class CarController(CarControllerBase, EsccCarController, LeadDataCarController,
     IntelligentCruiseButtonManagementInterface.__init__(self, CP, CP_SP)
     self.CAN = CanBus(CP)
     self.params = CarControllerParams(CP)
+    # sunnypilot fork: optional custom STEER_MAX, validated and clipped to the panda safety limit in setup_interfaces
+    steer_max_override = getattr(CP_SP, "steerMaxOverride", 0)
+    if steer_max_override > 0 and not (CP.flags & (HyundaiFlags.CANFD | HyundaiFlags.ALT_LIMITS | HyundaiFlags.ALT_LIMITS_2)):
+      self.params.STEER_MAX = min(int(steer_max_override), 384)
     self.packer = CANPacker(dbc_names[Bus.pt])
     self.angle_limit_counter = 0
 

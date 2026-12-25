@@ -84,6 +84,7 @@ def setup_interfaces(CI, CP: structs.CarParams, CP_SP: structs.CarParamsSP,
   params_dict = {k: v for param in params_list for k, v in param.items()}
 
   _initialize_custom_longitudinal_tuning(CI, CP, CP_SP, params_dict)
+  _initialize_hyundai_steer_max(CP, CP_SP, params_dict)
   _initialize_coop_steering(CP, CP_SP, params_dict)
   _initialize_radar_tracks(CP, CP_SP, can_recv, can_send)
   _initialize_stop_and_go(CP, CP_SP, params_dict)
@@ -102,6 +103,25 @@ def _initialize_custom_longitudinal_tuning(CI, CP: structs.CarParams, CP_SP: str
       CP_SP.flags |= HyundaiFlagsSP.LONG_TUNING_PREDICTIVE.value
 
   _ = CI.get_longitudinal_tuning_sp(CP, CP_SP)
+
+
+# Hyundai CAN (non-CAN FD) torque limit enforced by the panda safety (HYUNDAI_STEERING_LIMITS in safety/modes/hyundai.h).
+# A custom STEER_MAX is never allowed above it: this only uses headroom the stock safety already permits.
+HYUNDAI_CAN_SAFETY_STEER_MAX = 384
+
+
+def _initialize_hyundai_steer_max(CP: structs.CarParams, CP_SP: structs.CarParamsSP, params_dict: dict[str, str]) -> None:
+  CP_SP.steerMaxOverride = 0
+  if CP.brand != 'hyundai':
+    return
+  if CP.flags & (HyundaiFlags.CANFD | HyundaiFlags.ALT_LIMITS | HyundaiFlags.ALT_LIMITS_2):
+    return  # these platforms use different, lower safety limits
+  try:
+    value = int(params_dict.get("HyundaiCustomSteerMax", 0) or 0)
+  except (TypeError, ValueError):
+    value = 0
+  if value > 0:
+    CP_SP.steerMaxOverride = int(np.clip(value, 1, HYUNDAI_CAN_SAFETY_STEER_MAX))
 
 
 def _initialize_coop_steering(CP: structs.CarParams, CP_SP: structs.CarParamsSP,
